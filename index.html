@@ -211,6 +211,7 @@ const API = "https://dengiipravo.ru/lk-api";
 const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
 const LK_SECTIONS = ["Что финансирует", "Портрет клиента", "Условия для агента", "Контакты"];
 const BR_SECTIONS = ["Объекты и клиенты", "Что ему нужно от нас", "Условия", "Контакты"];
+const DEAL_SECTIONS = ["Запрос клиента", "Контакты"];
 let D = null, tab = "strategy", view = null, dirty = false, q = { text: "", readiness: "", stage: "", realty: false };
 let match = { asset: "недвижимость", region: "", sum: "", advance: "", term: "", age: "" };
 
@@ -267,7 +268,7 @@ function theme() {
 function render() {
   const app = $("#app");
   if (tg) { view ? tg.BackButton.show() : tg.BackButton.hide(); }
-  if (view) { app.innerHTML = view.kind === "newbroker" ? newBrokerView() : cardView(); bindCard(); return; }
+  if (view) { app.innerHTML = view.kind === "newbroker" ? newBrokerView() : view.kind === "newdeal" ? newDealView() : cardView(); bindCard(); return; }
   const lk = D.lk, signed = lk.filter(c => c.fields.agreement === "подписан").length;
   app.innerHTML = `
     <h1>Лизинговые компании</h1>
@@ -279,10 +280,10 @@ function render() {
       <div class="stat"><b>${signed}</b><span>договоров</span></div>
     </div>
     <div class="seg" role="tablist">
-      ${[["strategy", "Стратегия"], ["lk", "ЛК"], ["match", "Подбор"], ["br", "Брокеры"], ["plan", "План"]].map(([k, t]) =>
+      ${[["strategy", "Стратегия"], ["deals", "Сделки"], ["lk", "ЛК"], ["match", "Подбор"], ["br", "Брокеры"], ["plan", "План"]].map(([k, t]) =>
         `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`).join("")}
     </div>
-    <div id="tab">${tab === "strategy" ? strategyView() : tab === "lk" ? listView() : tab === "match" ? matchView() : tab === "br" ? brokersView() : planView()}</div>`;
+    <div id="tab">${tab === "strategy" ? strategyView() : tab === "deals" ? dealsView() : tab === "lk" ? listView() : tab === "match" ? matchView() : tab === "br" ? brokersView() : planView()}</div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
   bindTab();
 }
@@ -328,6 +329,25 @@ function planView() {
     <p class="hint">Сделано ${done} из ${D.roadmap.length}. Отметка ставится и в заметке «Дорожная карта Адама»</p>
     ${stages.map(s => `<h3>${esc(s)}</h3><div class="group">${D.roadmap.filter(t => t.stage === s).map(t => `
       <label class="task${t.done ? " done" : ""}"><input type="checkbox" data-task="${t.key}"${t.done ? " checked" : ""}><span class="t">${esc(plain(t.text))}</span></label>`).join("")}</div>`).join("")}`;
+}
+
+function dealsView() {
+  const st = D.vocab.deal_stage || [];
+  const live = d => !["закрыта", "отказ"].includes(d.fields.stage);
+  const rows = (D.deals || []).slice().sort((a, b) => (st.indexOf(a.fields.stage) - st.indexOf(b.fields.stage)) || (b.fields.opened || "").localeCompare(a.fields.opened || ""));
+  const tone = s => s === "закрыта" ? "ok" : s === "отказ" ? "" : "acc";
+  const active = (D.deals || []).filter(live).length;
+  return `
+    <h2>Сделки</h2>
+    <p class="hint">Воронка направления: от запроса клиента до оплаты.${D.deals && D.deals.length ? ` В работе ${active} из ${D.deals.length}.` : ""} Каждый шаг — записью в карточке сделки, дата контакта обновляется сама</p>
+    <div class="group">${rows.length ? rows.map(d => `
+      <button class="row" data-open="deal:${esc(d.file)}">
+        <div class="main"><div class="title">${esc(d.fields.client || d.name)}</div>
+          <div class="sub">${esc([d.fields.object, d.fields.sum ? d.fields.sum + " млн ₽" : "", d.fields.source].filter(Boolean).join(" · "))}${d.fields.next_date ? " · следующий шаг " + fmtDate(d.fields.next_date) : ""}</div></div>
+        ${d.fields.stage ? `<span class="badge ${tone(d.fields.stage)}">${esc(d.fields.stage)}</span>` : ""}
+        <span class="chev" aria-hidden="true">›</span>
+      </button>`).join("") : '<div class="empty">Сделок пока нет. Когда придёт первый запрос — добавьте его сюда</div>'}</div>
+    <div style="margin-top:16px"><button class="btn wide" id="add-deal">Новая сделка</button></div>`;
 }
 
 // --- стратегия ---
@@ -609,7 +629,7 @@ function matchView() {
 
 // --- карточка ---
 function current() {
-  const list = view.kind === "lk" ? D.lk : D.brokers;
+  const list = view.kind === "lk" ? D.lk : view.kind === "deal" ? D.deals : D.brokers;
   return list.find(c => c.file === view.file);
 }
 function inp(id, label, val, extra = "") {
@@ -635,7 +655,7 @@ function cardView() {
       <div class="field"><label class="check"><input type="checkbox" id="c-contact" checked> Это контакт сегодня, обновить дату</label></div>
     </div>`;
   const bar = `<div class="bar"><button class="btn wide" id="save" disabled>Сохранить</button></div>`;
-  if (!isLk) return top + `
+  if (!isLk && view.kind !== "deal") return top + `
     <h3>Основное</h3><div class="form">
       <div class="field grid2">${inp("city", "Город", f.city)}${inp("segment", "Объекты", f.segment, 'placeholder="офисы, склады, торговля"')}</div>
       <div class="field grid2">${sel("stage", "Этап", D.vocab.br_stage, f.stage)}${inp("last_contact", "Последний контакт", f.last_contact, 'placeholder="ГГГГ-ММ-ДД"')}</div>
@@ -643,6 +663,19 @@ function cardView() {
       <div class="field grid2">${inp("site", "Сайт", f.site)}${inp("terms", "Условия, коротко", f.terms)}</div>
     </div>
     <h3>Подробно</h3><div class="form">${BR_SECTIONS.map(s => area(s, c.sections[s])).join("")}</div>` + hist + bar;
+  if (view.kind === "deal") return top + `
+    <h3>Сделка</h3><div class="form">
+      <div class="field grid2">${inp("client", "Клиент", f.client)}${inp("object", "Объект", f.object, 'placeholder="что финансируем"')}</div>
+      <div class="field grid2">${inp("sum", "Сумма, млн ₽", f.sum, 'inputmode="decimal"')}${inp("av_expected", "Вознаграждение, млн ₽", f.av_expected, 'inputmode="decimal"')}</div>
+      <div class="field grid2">${sel("stage", "Этап", D.vocab.deal_stage, f.stage)}${sel("source", "Источник", D.vocab.deal_source, f.source)}</div>
+      <div class="field"><label for="c-broker">Брокер</label><select id="c-broker" data-f="broker">${opts(D.brokers.map(b => b.name), f.broker, "—")}</select></div>
+      <div class="field"><span class="lbl">ЛК, которым подали заявку</span><div class="chips">${D.lk.map(l => `<button class="chip" data-deallk="${esc(l.name)}" aria-pressed="${(f.lk || []).includes(l.name)}">${esc(l.name)}</button>`).join("")}</div></div>
+    </div>
+    <h3>Следующий шаг</h3><div class="form">
+      <div class="field grid2">${inp("next_step", "Что делаем", f.next_step)}${inp("next_date", "Когда", f.next_date, 'placeholder="ГГГГ-ММ-ДД"')}</div>
+      <div class="field grid2">${inp("last_contact", "Последний контакт", f.last_contact, 'placeholder="ГГГГ-ММ-ДД"')}${inp("opened", "Сделка открыта", f.opened, 'placeholder="ГГГГ-ММ-ДД"')}</div>
+    </div>
+    <h3>Подробно</h3><div class="form">${DEAL_SECTIONS.map(s => area(s, c.sections[s])).join("")}</div>` + hist + bar;
   return top + `
     <h3>Отношения</h3><div class="form">
       <div class="field grid2">${sel("readiness", "Группа", D.vocab.readiness, f.readiness)}${sel("stage", "Этап", D.vocab.stage, f.stage)}</div>
@@ -678,6 +711,16 @@ function newBrokerView() {
     </div>
     <div class="bar"><button class="btn wide" id="create">Создать карточку</button></div>`;
 }
+function newDealView() {
+  return `<button class="back" id="back">‹ Назад</button><h1>Новая сделка</h1>
+    <div class="form">
+      <div class="field">${inp("dclient", "Клиент", "", 'placeholder="компания или имя"')}</div>
+      <div class="field">${inp("dobject", "Объект", "", 'placeholder="что финансируем: офис, склад, торговое помещение…"')}</div>
+      <div class="field grid2">${inp("dsum", "Сумма, млн ₽", "", 'inputmode="decimal"')}
+        <div><label for="c-dsource">Источник</label><select id="c-dsource">${opts(D.vocab.deal_source, "", "—")}</select></div></div>
+    </div>
+    <div class="bar"><button class="btn wide" id="create">Создать сделку</button></div>`;
+}
 
 // --- события ---
 function bindTab() {
@@ -688,6 +731,7 @@ function bindTab() {
   on("#f-stage", "onchange", e => { q.stage = e.target.value; render(); });
   on("#f-realty", "onclick", () => { q.realty = !q.realty; render(); });
   on("#add-broker", "onclick", () => { view = { kind: "newbroker" }; render(); scrollTo(0, 0); });
+  on("#add-deal", "onclick", () => { view = { kind: "newdeal" }; render(); scrollTo(0, 0); });
   const mm = { "#m-asset": "asset", "#m-region": "region", "#m-sum": "sum", "#m-adv": "advance", "#m-term": "term", "#m-age": "age" };
   Object.entries(mm).forEach(([id, k]) => on(id, "onchange", e => { match[k] = e.target.value; render(); }));
   document.querySelectorAll("[data-open]").forEach(el => el.onclick = e => { e.preventDefault(); const [kind, file] = el.dataset.open.split(/:(.*)/s); view = { kind, file }; dirty = false; render(); scrollTo(0, 0); });
@@ -714,17 +758,34 @@ function bindCard() {
     };
     return;
   }
+  if (view.kind === "newdeal") {
+    $("#create").onclick = async () => {
+      const client = $("#c-dclient").value.trim(); if (!client) return toast("Укажите клиента", true);
+      const object = $("#c-dobject").value.trim();
+      const fields = {}; const sum = $("#c-dsum").value.trim(); if (sum) fields.sum = sum;
+      const src = $("#c-dsource").value; if (src) fields.source = src;
+      $("#create").disabled = true;
+      try { const r = await api("/deal", { client, object, fields }); D = r.data; view = { kind: "deal", file: r.changed.replace(/^новая сделка /, "") }; toast("Сделка создана"); render(); }
+      catch (e) { toast(e.message, true); $("#create").disabled = false; }
+    };
+    return;
+  }
   const c = current(); if (!c) return;
   const save = $("#save"), mark = () => { dirty = true; save.disabled = false; };
   document.querySelectorAll("[data-f], [data-s], #c-note").forEach(el => el.addEventListener("input", mark));
   document.querySelectorAll("select[data-f]").forEach(el => el.addEventListener("change", mark));
   document.querySelectorAll("[data-asset]").forEach(b => b.onclick = () => { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); mark(); });
+  document.querySelectorAll("[data-deallk]").forEach(b => b.onclick = () => { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); mark(); });
   save.onclick = async () => {
     const fields = {}, sections = {};
     document.querySelectorAll("[data-f]").forEach(el => { const k = el.dataset.f, v = el.value.trim(); if (v !== String(c.fields[k] == null ? "" : c.fields[k])) fields[k] = v; });
     if (view.kind === "lk") {
       const a = [...document.querySelectorAll("[data-asset]")].filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.dataset.asset);
       if (a.join("|") !== (c.fields.assets || []).join("|")) fields.assets = a;
+    }
+    if (view.kind === "deal") {
+      const l = [...document.querySelectorAll("[data-deallk]")].filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.dataset.deallk);
+      if (l.join("|") !== (c.fields.lk || []).join("|")) fields.lk = l;
     }
     document.querySelectorAll("[data-s]").forEach(el => { const v = el.value.trim(); if (v !== (c.sections[el.dataset.s] || "").trim()) sections[el.dataset.s] = v; });
     const note = $("#c-note").value.trim();
