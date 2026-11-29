@@ -169,6 +169,21 @@ details summary { cursor: pointer; color: var(--accent); min-height: 44px; displ
 .x { flex: none; width: 36px; height: 36px; border: 0; background: none; color: var(--hint); font-size: 22px; cursor: pointer; border-radius: 8px; }
 .x:hover { background: var(--field); }
 .pad { padding: 12px 0; margin: 0; }
+.kbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
+.kbar .sum { font-size: 15px; font-weight: 600; }
+.mini-seg { display: flex; background: var(--field); border-radius: 9px; padding: 2px; gap: 2px; }
+.mini-seg button { border: 0; background: transparent; border-radius: 7px; font-size: 13px; font-weight: 500; padding: 6px 12px; cursor: pointer; color: var(--text); }
+.mini-seg button[aria-selected="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.1); font-weight: 600; }
+.kanban { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 2px 16px 10px; }
+.kcol { flex: 0 0 232px; background: var(--field); border-radius: var(--radius); padding: 8px; scroll-snap-align: start; }
+.kcol.done { opacity: .75; }
+.kcol h4 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--hint); margin: 4px 6px 8px; display: flex; justify-content: space-between; gap: 6px; }
+.dcard { background: var(--card); border-radius: 10px; padding: 10px 12px 34px; margin-bottom: 8px; cursor: pointer; position: relative; }
+.dcard:hover { background: color-mix(in srgb, var(--text) 4%, var(--card)); }
+.dcard .dt { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+.dcard .ds { font-size: 13px; color: var(--hint); }
+.dnext { position: absolute; right: 6px; bottom: 6px; min-width: 36px; height: 28px; border: 0; border-radius: 8px; background: var(--field); color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; }
+.dnext:hover { background: color-mix(in srgb, var(--accent) 18%, var(--field)); }
 .addline { display: flex; gap: 8px; padding: 12px 0; }
 .addline input { flex: 1; }
 details.doc { padding: 0 16px; }
@@ -214,6 +229,7 @@ const BR_SECTIONS = ["Объекты и клиенты", "Что ему нужн
 const DEAL_SECTIONS = ["Запрос клиента", "Контакты"];
 let D = null, tab = "strategy", view = null, dirty = false, q = { text: "", readiness: "", stage: "", realty: false };
 let match = { asset: "недвижимость", region: "", sum: "", advance: "", term: "", age: "" };
+let dealsMode = "kanban";
 
 // --- доступ ---
 (function auth() {
@@ -333,20 +349,41 @@ function planView() {
 
 function dealsView() {
   const st = D.vocab.deal_stage || [];
-  const live = d => !["закрыта", "отказ"].includes(d.fields.stage);
-  const rows = (D.deals || []).slice().sort((a, b) => (st.indexOf(a.fields.stage) - st.indexOf(b.fields.stage)) || (b.fields.opened || "").localeCompare(a.fields.opened || ""));
+  const doneStages = ["закрыта", "отказ"];
+  const deals = D.deals || [];
+  const stageOf = d => st.includes(d.fields.stage) ? d.fields.stage : st[0] || "новая";
+  const active = deals.filter(d => !doneStages.includes(stageOf(d)));
+  const sumAll = active.reduce((a, d) => a + (num(d.fields.sum) || 0), 0);
+  const fmt = n => String(Math.round(n * 10) / 10).replace(".", ",");
   const tone = s => s === "закрыта" ? "ok" : s === "отказ" ? "" : "acc";
-  const active = (D.deals || []).filter(live).length;
-  return `
-    <h2>Сделки</h2>
-    <p class="hint">Воронка направления: от запроса клиента до оплаты.${D.deals && D.deals.length ? ` В работе ${active} из ${D.deals.length}.` : ""} Каждый шаг — записью в карточке сделки, дата контакта обновляется сама</p>
-    <div class="group">${rows.length ? rows.map(d => `
+  const listHtml = `<div class="group">${deals.length ? deals.slice().sort((a, b) => (st.indexOf(stageOf(a)) - st.indexOf(stageOf(b))) || (b.fields.opened || "").localeCompare(a.fields.opened || "")).map(d => `
       <button class="row" data-open="deal:${esc(d.file)}">
         <div class="main"><div class="title">${esc(d.fields.client || d.name)}</div>
           <div class="sub">${esc([d.fields.object, d.fields.sum ? d.fields.sum + " млн ₽" : "", d.fields.source].filter(Boolean).join(" · "))}${d.fields.next_date ? " · следующий шаг " + fmtDate(d.fields.next_date) : ""}</div></div>
-        ${d.fields.stage ? `<span class="badge ${tone(d.fields.stage)}">${esc(d.fields.stage)}</span>` : ""}
+        ${d.fields.stage ? `<span class="badge ${tone(stageOf(d))}">${esc(stageOf(d))}</span>` : ""}
         <span class="chev" aria-hidden="true">›</span>
-      </button>`).join("") : '<div class="empty">Сделок пока нет. Когда придёт первый запрос — добавьте его сюда</div>'}</div>
+      </button>`).join("") : ""}</div>`;
+  const colHtml = s => {
+    const cards = deals.filter(d => stageOf(d) === s);
+    const csum = cards.reduce((a, d) => a + (num(d.fields.sum) || 0), 0);
+    const i = st.indexOf(s), next = st[i + 1];
+    return `<div class="kcol${doneStages.includes(s) ? " done" : ""}"><h4>${esc(s)}<span>${cards.length}${csum ? " · " + fmt(csum) + " млн" : ""}</span></h4>
+      ${cards.map(d => `<div class="dcard" data-open="deal:${esc(d.file)}" role="button" tabindex="0">
+        <div class="dt">${esc(d.fields.client || d.name)}</div>
+        <div class="ds">${esc([d.fields.object, d.fields.sum ? d.fields.sum + " млн ₽" : ""].filter(Boolean).join(" · "))}</div>
+        ${d.fields.next_step ? `<div class="ds">→ ${esc(d.fields.next_step)}${d.fields.next_date ? " · " + fmtDate(d.fields.next_date) : ""}</div>` : ""}
+        ${next ? `<button class="dnext" data-next="${esc(d.file)}" data-to="${esc(next)}" title="Перевести в «${esc(next)}»" aria-label="Следующий этап">→</button>` : ""}
+      </div>`).join("") || '<div class="ds" style="padding:4px 6px">пусто</div>'}</div>`;
+  };
+  return `
+    <h2>Сделки</h2>
+    <div class="kbar">
+      <span class="sum">В работе: ${active.length} ${active.length === 1 ? "сделка" : active.length >= 2 && active.length <= 4 ? "сделки" : "сделок"}${sumAll ? " на " + fmt(sumAll) + " млн ₽" : ""}</span>
+      <span class="mini-seg" role="tablist" aria-label="Вид">
+        <button data-dmode="kanban" aria-selected="${dealsMode === "kanban"}">Доска</button><button data-dmode="list" aria-selected="${dealsMode === "list"}">Список</button>
+      </span>
+    </div>
+    ${deals.length ? (dealsMode === "kanban" ? `<div class="kanban">${st.map(colHtml).join("")}</div>` : listHtml) : '<div class="empty">Сделок пока нет. Когда придёт первый запрос — добавьте его сюда</div>'}
     <div style="margin-top:16px"><button class="btn wide" id="add-deal">Новая сделка</button></div>`;
 }
 
@@ -732,6 +769,13 @@ function bindTab() {
   on("#f-realty", "onclick", () => { q.realty = !q.realty; render(); });
   on("#add-broker", "onclick", () => { view = { kind: "newbroker" }; render(); scrollTo(0, 0); });
   on("#add-deal", "onclick", () => { view = { kind: "newdeal" }; render(); scrollTo(0, 0); });
+  document.querySelectorAll("[data-dmode]").forEach(b => b.onclick = () => { dealsMode = b.dataset.dmode; render(); });
+  document.querySelectorAll("[data-next]").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); e.preventDefault(); b.disabled = true;
+    try { const r = await api("/card", { kind: "deal", file: b.dataset.next, fields: { stage: b.dataset.to } }); D = r.data; toast("Этап: " + b.dataset.to); }
+    catch (err) { toast(err.message, true); }
+    render();
+  });
   const mm = { "#m-asset": "asset", "#m-region": "region", "#m-sum": "sum", "#m-adv": "advance", "#m-term": "term", "#m-age": "age" };
   Object.entries(mm).forEach(([id, k]) => on(id, "onchange", e => { match[k] = e.target.value; render(); }));
   document.querySelectorAll("[data-open]").forEach(el => el.onclick = e => { e.preventDefault(); const [kind, file] = el.dataset.open.split(/:(.*)/s); view = { kind, file }; dirty = false; render(); scrollTo(0, 0); });
