@@ -296,10 +296,10 @@ function render() {
       <div class="stat"><b>${signed}</b><span>договоров</span></div>
     </div>
     <div class="seg" role="tablist">
-      ${[["strategy", "Стратегия"], ["deals", "Сделки"], ["lk", "ЛК"], ["match", "Подбор"], ["br", "Брокеры"], ["plan", "План"]].map(([k, t]) =>
+      ${[["strategy", "Стратегия"], ["deals", "Сделки"], ["lk", "ЛК"], ["match", "Подбор"], ["br", "Брокеры"], ["plan", "План"], ["ipr", "ИПР"]].map(([k, t]) =>
         `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`).join("")}
     </div>
-    <div id="tab">${tab === "strategy" ? strategyView() : tab === "deals" ? dealsView() : tab === "lk" ? listView() : tab === "match" ? matchView() : tab === "br" ? brokersView() : planView()}</div>`;
+    <div id="tab">${tab === "strategy" ? strategyView() : tab === "deals" ? dealsView() : tab === "lk" ? listView() : tab === "match" ? matchView() : tab === "br" ? brokersView() : tab === "ipr" ? iprView() : planView()}</div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
   bindTab();
 }
@@ -345,6 +345,44 @@ function planView() {
     <p class="hint">Сделано ${done} из ${D.roadmap.length}. Отметка ставится и в заметке «Дорожная карта Адама»</p>
     ${stages.map(s => `<h3>${esc(s)}</h3><div class="group">${D.roadmap.filter(t => t.stage === s).map(t => `
       <label class="task${t.done ? " done" : ""}"><input type="checkbox" data-task="${t.key}"${t.done ? " checked" : ""}><span class="t">${esc(plain(t.text))}</span></label>`).join("")}</div>`).join("")}`;
+}
+
+function iprView() {
+  const P = D.ipr;
+  if (!P) return `<h2>ИПР · план развития</h2>
+    <div class="empty">ИПР ещё не согласован. Когда план утвердят, здесь появятся точка Б, цели, практика 70/20/10 и контрольные точки. Отметки будут сохраняться в заметке «ИПР Адама» в хранилище</div>`;
+  const groups = P.plan || [], cps = P.checkpoints || [], start = P.start || [];
+  const all = [...groups.flatMap(g => g.items), ...cps, ...start];
+  const done = all.filter(t => t.done).length, pct = all.length ? Math.round(done / all.length * 100) : 0;
+  const left = P.period_end ? Math.round((new Date(P.period_end) - new Date(D.today)) / 864e5) : null;
+  const tasks = items => items.map(t => `<label class="task${t.done ? " done" : ""}"><input type="checkbox" data-ipr="${t.key}"${t.done ? " checked" : ""}><span class="t">${esc(plain(t.text))}</span></label>`).join("");
+  // живые показатели: считаются из карточек и сделок, руками не заполняются
+  const signed = D.lk.filter(c => c.fields.agreement === "подписан").length;
+  const m1 = ((D.strategy && D.strategy.milestones) || [])[0] || {};
+  const brStages = D.vocab.br_stage || [];
+  const brAt = D.brokers.filter(b => m1.br_stage && brStages.indexOf(b.fields.stage) >= brStages.indexOf(m1.br_stage)).length;
+  const inWork = (D.deals || []).filter(d => !["закрыта", "отказ"].includes(d.fields.stage)).length;
+  const bar = (label, v, goal) => { const n = num(goal), p = n ? Math.min(100, Math.round(v / n * 100)) : 0;
+    return `<div class="goal"><div class="gl"><span>${esc(label)}</span><b>${v}${n ? " из " + n : ""}</b></div><div class="pb" role="progressbar" aria-valuenow="${v}" aria-valuemax="${n || 0}" aria-label="${esc(label)}"><i style="width:${p}%"></i></div></div>`; };
+  return `
+    <h2>ИПР · план развития</h2>
+    <p class="hint">${[P.period_start && P.period_end ? "Период " + fmtDate(P.period_start) + " — " + fmtDate(P.period_end) : "",
+      left !== null ? (left >= 0 ? "осталось " + left + " дн." : "период закончился") : "",
+      P.hours_total ? "бюджет " + P.hours_total + " ч" : ""].filter(Boolean).join(" · ")}</p>
+    <div class="form"><div class="goal"><div class="gl"><span>Выполнено пунктов плана</span><b>${done} из ${all.length}</b></div>
+      <div class="pb" role="progressbar" aria-valuenow="${done}" aria-valuemax="${all.length}" aria-label="Выполнено пунктов плана"><i style="width:${pct}%"></i></div></div></div>
+    ${P.point_b ? `<h3>Точка Б</h3><div class="doc md">${md(P.point_b)}</div>` : ""}
+    ${(P.goals || []).length ? `<h3>Цели</h3><div class="group">${P.goals.map(g => `<div class="item"><div class="it">${esc(plain(g))}</div></div>`).join("")}</div>` : ""}
+    <h3>Живые показатели</h3><p class="hint">Считаются сами из карточек и сделок — по мере работы в других вкладках</p>
+    <div class="form">
+      ${m1.lk ? bar("Договоров с ЛК", signed, m1.lk) : ""}
+      ${m1.br ? bar("Брокеров: " + (m1.br_stage || ""), brAt, m1.br) : ""}
+      ${bar("Сделок в работе", inWork, "")}
+    </div>
+    ${groups.map(g => `<h3>${esc(g.title)}</h3><div class="group">${tasks(g.items) || '<div class="empty">Пусто</div>'}</div>`).join("")}
+    ${cps.length ? `<h3>Контрольные точки</h3><div class="group">${tasks(cps)}</div>` : ""}
+    ${start.length ? `<h3>Старт на ближайшие две недели</h3><div class="group">${tasks(start)}</div>` : ""}
+    <p class="hint" style="margin-top:12px">Отметка ставится и в заметке «ИПР Адама» в хранилище — план там же, в разделе направления</p>`;
 }
 
 function dealsView() {
@@ -782,6 +820,12 @@ function bindTab() {
   document.querySelectorAll("[data-task]").forEach(el => el.onchange = async () => {
     el.disabled = true;
     try { const r = await api("/roadmap", { key: el.dataset.task, done: el.checked }); D = r.data; toast(el.checked ? "Отмечено" : "Снято"); }
+    catch (e) { el.checked = !el.checked; toast(e.message, true); }
+    render();
+  });
+  document.querySelectorAll("[data-ipr]").forEach(el => el.onchange = async () => {
+    el.disabled = true;
+    try { const r = await api("/ipr", { key: el.dataset.ipr, done: el.checked }); D = r.data; toast(el.checked ? "Отмечено" : "Снято"); }
     catch (e) { el.checked = !el.checked; toast(e.message, true); }
     render();
   });
