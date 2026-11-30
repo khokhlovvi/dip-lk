@@ -352,10 +352,12 @@ function iprView() {
   if (!P) return `<h2>ИПР · план развития</h2>
     <div class="empty">ИПР ещё не согласован. Когда план утвердят, здесь появятся точка Б, цели, практика 70/20/10 и контрольные точки. Отметки будут сохраняться в заметке «ИПР Адама» в хранилище</div>`;
   const groups = P.plan || [], cps = P.checkpoints || [], start = P.start || [];
-  const all = [...groups.flatMap(g => g.items), ...cps, ...start];
+  const all = [...groups.flatMap(g => g.items), ...cps, ...start].filter(t => t.done !== null && t.done !== undefined);
   const done = all.filter(t => t.done).length, pct = all.length ? Math.round(done / all.length * 100) : 0;
   const left = P.period_end ? Math.round((new Date(P.period_end) - new Date(D.today)) / 864e5) : null;
-  const tasks = items => items.map(t => `<label class="task${t.done ? " done" : ""}"><input type="checkbox" data-ipr="${t.key}"${t.done ? " checked" : ""}><span class="t">${esc(plain(t.text))}</span></label>`).join("");
+  const tasks = items => items.map(t => t.done === null || t.done === undefined
+    ? `<div class="task" style="cursor:default"><span class="t" style="padding-left:4px">${esc(plain(t.text))}</span></div>`
+    : `<label class="task${t.done ? " done" : ""}"><input type="checkbox" data-ipr="${t.key}"${t.done ? " checked" : ""}><span class="t">${esc(plain(t.text))}</span></label>`).join("");
   // живые показатели: считаются из карточек и сделок, руками не заполняются
   const signed = D.lk.filter(c => c.fields.agreement === "подписан").length;
   const m1 = ((D.strategy && D.strategy.milestones) || [])[0] || {};
