@@ -384,6 +384,10 @@ function iprView() {
     ${groups.map(g => `<h3>${esc(g.title)}</h3><div class="group">${tasks(g.items) || '<div class="empty">Пусто</div>'}</div>`).join("")}
     ${cps.length ? `<h3>Контрольные точки</h3><div class="group">${tasks(cps)}</div>` : ""}
     ${start.length ? `<h3>Старт на ближайшие две недели</h3><div class="group">${tasks(start)}</div>` : ""}
+    ${(P.theory || P.materials) ? `<h3>Материалы для обучения</h3>
+    <p class="hint">Сюда ссылаются пункты блока «Обучение». Раскройте раздел — статьи внутри кликабельны, свои заметки ищите в хранилище по названию</p>` : ""}
+    ${P.theory ? `<details class="doc"><summary>Теория роли: брокер и лизингер</summary><div class="md">${md(P.theory)}</div></details>` : ""}
+    ${P.materials ? `<details class="doc"><summary>Полезные материалы: статьи и книги</summary><div class="md">${md(P.materials)}</div></details>` : ""}
     <p class="hint" style="margin-top:12px">Отметка ставится и в заметке «ИПР Адама» в хранилище — план там же, в разделе направления</p>`;
 }
 
