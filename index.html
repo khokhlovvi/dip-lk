@@ -279,7 +279,22 @@ input,select,textarea{border-radius:13px;min-width:0}
 @media(prefers-color-scheme:dark){.study{--accent:#285a84;--muted:#43586b;--surface:#fff}}
 .study{scroll-margin-top:155px}
 </style>
-</head>
+<style>
+#officeMore{position:relative;flex:none;margin:0;padding:0;border:none;background:none;box-shadow:none;align-self:center}
+#officeMore[hidden]{display:none}
+#officeMore summary{display:grid;place-items:center;min-height:44px;width:44px;list-style:none;padding:0;cursor:pointer;color:#344d69;letter-spacing:2px;font:700 17px/1 system-ui;border-radius:50%;background:#ffffff87;box-shadow:inset 0 1px 1px #fff,0 1px 4px #26416214}
+#officeMore summary::-webkit-details-marker,#officeMore summary:after,#officeMore summary:before{display:none}
+#officeMore[open] summary,#officeMore summary:hover{background:#ffffffcb}
+#officeMore>div{position:absolute;right:0;top:calc(100% + 6px);z-index:90;width:min(254px,88vw);padding:5px;border:1px solid #fff9;border-radius:18px;background:#eff4faf7;box-shadow:0 10px 32px #19344f26}
+#officeMore button{display:block;width:100%;padding:12px 14px;text-align:left;background:none;border:0;border-radius:14px;color:#213e5e;font:600 15px/1.35 system-ui;cursor:pointer}
+#officeMore button:hover{background:#dde7f3}
+#officeMore button:disabled{opacity:.7;cursor:default}
+#officeMore small{display:block;margin-top:3px;font:400 13px/1.35 system-ui;color:#465a73}
+#officeMore :focus-visible{outline:2px solid #265690}
+header .head .actions{align-items:center;flex-wrap:nowrap}
+@media(max-width:850px){header .head{position:relative}header .head>div:first-child{padding-right:50px}header .head #officeMore{position:absolute;top:14px;right:16px}header .head .actions:has(>#officeMore:only-child){display:contents}}
+#app #officeMore{float:right;margin-left:10px}
+</style></head>
 <body data-office-page="lk">
 <div class="wrap" id="app"><div class="empty">Загружаю…</div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -359,6 +374,7 @@ function render() {
   if (view) { app.innerHTML = view.kind === "newbroker" ? newBrokerView() : view.kind === "newdeal" ? newDealView() : cardView(); bindCard(); return; }
   const lk = D.lk, signed = lk.filter(c => c.fields.agreement === "подписан").length;
   app.innerHTML = `
+    ${["deals","lk","br","match"].includes(tab)?'<details id="officeMore"><summary aria-label="Ещё действия" title="Ещё действия">•••</summary><div><button type="button">Экспортировать в Excel<small></small></button></div></details>':""}
     <div class="owner">Деньги и Право · Адам</div><h1>Лизинговые компании</h1>
     <p class="hint">Направление «Лизинг и коммерческая недвижимость» · ${esc(D.me)}</p>
     <div class="stats">
@@ -373,13 +389,88 @@ function render() {
     </div>
     <div id="tab">${tab === "strategy" ? strategyView() : tab === "deals" ? dealsView() : tab === "lk" ? listView() : tab === "match" ? matchView() : tab === "br" ? brokersView() : tab === "ipr" ? iprView() : planView()}</div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
-  bindTab();
+  bindTab();bindOfficeExport();
 }
 
-function listView() {
+// Local XLSX export. All user strings are inline text, never formulas.
+function officeWorkbook(rows){
+ const enc=new TextEncoder(), xml=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').slice(0,32767).replace(/_x[\da-f]{4}_/gi,m=>'_x005F_'+m.slice(1)).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ const ns='http://schemas.openxmlformats.org/', sheet=ns+'spreadsheetml/2006/main', rel=ns+'officeDocument/2006/relationships'
+ const mime='application/vnd.openxmlformats-officedocument.spreadsheetml.'
+ const links=items=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+items.map(([type,target],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+type+'" Target="'+target+'"/>').join('')+'</Relationships>'
+ const col=i=>String.fromCharCode(65+i)
+ const cols=rows[0].map((s,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+(i===0?36:Math.min(50,Math.max(17,...rows.slice(0,80).map(r=>String(r[i]??'').length+4))))+'" customWidth="1"/>').join('')
+ const body=rows.map((r,j)=>'<row r="'+(j+1)+'">'+r.map((v,i)=>{
+  const attrs=' r="'+col(i)+(j+1)+'" s="'+(j?0:1)+'"'
+  return Number.isFinite(v)?'<c'+attrs+'><v>'+v+'</v></c>':'<c'+attrs+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>'
+ }).join('')+'</row>').join('')
+ const files={
+ '[Content_Types].xml':'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+[['workbook','sheet.main'],['styles','styles'],['worksheets/sheet1','worksheet']].map(([p,t])=>'<Override PartName="/xl/'+p+'.xml" ContentType="'+mime+t+'+xml"/>').join('')+'</Types>',
+ '_rels/.rels':links([['officeDocument','xl/workbook.xml']]),
+ 'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+rel+'"><sheets><sheet name="Выборка" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':links([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']]),
+ 'xl/styles.xml':'<styleSheet xmlns="'+sheet+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF354F70"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf xfId="0" numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf xfId="0" numFmtId="0" fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+sheet+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A1:'+col(rows[0].length-1)+rows.length+'"/></worksheet>'
+ }
+ // ZIP store, little endian
+ const table=Uint32Array.from({length:256},(_,c)=>{for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);return c})
+ const u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)]
+ let size=0,parts=[],dir=[]
+ for(const [path,value] of Object.entries(files)){
+  const name=enc.encode(path),data=enc.encode(value)
+  let crc=-1
+  for(const x of data)crc=table[(crc^x)&255]^(crc>>>8)
+  const fields=[...u16(20),0,0,0,0,0,0,33,0,...u32(~crc),...u32(data.length),...u32(data.length),...u16(name.length),0,0]
+  const head=Uint8Array.from([80,75,3,4,...fields,...name])
+  dir.push(80,75,1,2,20,0,...fields,0,0,0,0,0,0,0,0,0,0,...u32(size),...name)
+  parts.push(head,data);size+=head.length+data.length
+ }
+ const n=Object.keys(files).length
+ return new Blob([...parts,Uint8Array.from([...dir,80,75,5,6,0,0,0,0,...u16(n),...u16(n),...u32(dir.length),...u32(size),0,0])],{type:mime+'sheet'})
+}
+function officeDownload(blob,name){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(blob);link.download=name;document.body.append(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+function officeCSV(){
+ const {rows,name}=officeSelection()
+ const quote=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"'
+ if(rows.length>1)officeDownload(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),name+'.csv')
+}
+function bindOfficeExport(){
+ const box=document.getElementById('officeMore')
+ if(!box)return
+ const btn=box.querySelector('button'),label=box.querySelector('small')
+ box.querySelector('summary').onclick=()=>{
+  if(box.open)return
+  const {rows}=officeSelection()
+  btn.disabled=rows.length<2
+  label.textContent=btn.disabled?'В выборке нет записей':'Строк в выборке · '+(rows.length-1)
+ }
+ btn.onclick=()=>{
+  const {rows,name}=officeSelection()
+  if(rows.length>1)officeDownload(officeWorkbook(rows),name+'-'+new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'.xlsx')
+  box.open=false;box.querySelector('summary').focus()
+ }
+}
+document.addEventListener('click',e=>{const box=document.getElementById('officeMore');if(box&&!box.contains(e.target))box.open=false})
+document.addEventListener('keydown',e=>{const box=document.getElementById('officeMore');if(e.key==='Escape'&&box?.open){box.open=false;box.querySelector('summary').focus()}})
+
+function officeSelection(){
+ const fields=(items,keys)=>items.map(({name,fields:f})=>[name,...keys.map(k=>Array.isArray(f[k])?f[k].join(', '):f[k])])
+ if(tab==='deals')return {name:'Сделки',rows:[['Сделка','Клиент','Объект','Сумма, млн ₽','Этап','Источник','Брокер','ЛК','Следующий шаг','Дата'],...fields(D.deals||[],['client','object','sum','stage','source','broker','lk','next_step','next_date'])]}
+ if(tab==='br')return {name:'Брокеры',rows:[['Брокер','Город','Объекты','Этап','Последний контакт'],...fields(D.brokers,['city','segment','stage','last_contact'])]}
+ const chosen=tab==='match'?D.lk.map(c=>score(c,match)).filter(r=>!r.no.length).sort((a,b)=>b.s-a.s).map(r=>r.c):filteredLK()
+ return {name:tab==='match'?'Подходящие ЛК':'Лизинговые компании',rows:[['Компания','Группа','Этап','Договор','Недвижимость','Активы','АВ, %','Последний контакт'],...fields(chosen,['readiness','stage','agreement','realty','assets','av','last_contact'])]}
+}
+function filteredLK() {
   const t = q.text.trim().toLowerCase();
-  const rows = D.lk.slice().sort((a, b) => a.name.localeCompare(b.name, "ru")).filter(c => (!t || c.name.toLowerCase().includes(t)) && (!q.readiness || c.fields.readiness === q.readiness) &&
+  return D.lk.slice().sort((a, b) => a.name.localeCompare(b.name, "ru")).filter(c => (!t || c.name.toLowerCase().includes(t)) && (!q.readiness || c.fields.readiness === q.readiness) &&
     (!q.stage || c.fields.stage === q.stage) && (!q.realty || c.fields.realty === "да"));
+}
+function listView(){
+  const rows=filteredLK();
   return `
     <div class="filters">
       <input type="search" id="f-text" placeholder="Поиск по названию" value="${esc(q.text)}" aria-label="Поиск по названию">
