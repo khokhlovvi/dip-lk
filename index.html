@@ -256,6 +256,28 @@ input,select,textarea{border-radius:13px;min-width:0}
 @media(max-width:760px){.wrap{padding:20px 12px 32px}.kanban{margin:0 -12px;padding:4px 12px}.stats{padding:6px;gap:5px}.stat{padding:8px 11px}.stat b{font-size:21px}.seg{flex-wrap:wrap;border-radius:18px}.seg button{padding:0 6px;font-size:13px;flex:1 0 21%}.seg button:first-child{flex-basis:28%}.hint{font-size:14px}.mission{font-size:18px}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.stats,.seg,.form,.group,.hero,.bar{background:#f9fbfd}}
 
+.study{--accent:#20577b;--muted:#475f73;--edge:#cbd9e3;--surface:#fff;--soft:#ecf4fa;font:16px/1.48 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#142e44;max-width:760px;margin:12px auto;overflow-wrap:anywhere}
+.study *{box-sizing:border-box}
+.study h2,.study h3,.study p{margin:0 0 12px;color:inherit;line-height:1.45}
+.study h2{font-size:clamp(21px,4vw,27px);letter-spacing:-.025em}
+.study h3{font-size:17px;margin-top:18px}
+.study small,.study .meta{font-size:14px;color:var(--muted)}
+.study .panel,.study details{border:1px solid var(--edge);background:var(--surface);padding:18px;border-radius:17px;margin:10px 0}
+.study details{padding:0 15px}
+.study summary{display:list-item;cursor:pointer;min-height:48px;padding:13px 0;font-weight:600;line-height:1.4;color:inherit}
+.study summary::marker{color:var(--accent)}
+.study .actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px}
+.study button,.study input,.study select,.study textarea{appearance:auto;background:var(--surface);color:var(--accent);border:1px solid var(--edge);border-radius:11px;font:inherit;min-height:44px;padding:9px 11px;max-width:100%;margin:0;cursor:pointer}
+.study button{font-weight:600;font-size:15px;flex:auto}
+.study button[aria-pressed=true],.study .primary{background:var(--accent);border-color:var(--accent);color:white}
+.study :focus-visible{outline:3px solid #278bd4;outline-offset:2px}
+.study input,.study select,.study textarea{width:100%;margin:5px 0 12px;cursor:auto;color:inherit}
+.study .quote{background:var(--soft);border-radius:12px;padding:14px;margin:10px 0 16px}
+.study li{margin:8px 0}.study ol{padding-left:23px}
+.study .refs button{font-size:14px;margin:3px;background:var(--soft)}
+.study .kicker{color:var(--accent);font-weight:600;font-size:14px;margin:0 0 6px}
+@media(prefers-color-scheme:dark){.study{--accent:#285a84;--muted:#43586b;--surface:#fff}}
+.study{scroll-margin-top:155px}
 </style>
 </head>
 <body data-office-page="lk">
@@ -397,7 +419,88 @@ function planView() {
       <label class="task${t.done ? " done" : ""}"><input type="checkbox" data-task="${t.key}"${t.done ? " checked" : ""}><span class="t">${esc(plain(t.text))}</span></label>`).join("")}</div>`).join("")}`;
 }
 
+let page='course',week=0,partner=0,searchTerm='',category='',draft=['','',''];
+function studyView(){
+ const S=D.study;
+ if(!S)return '';
+ const b=S.meet[partner], l=S.lessons[week];
+ const button=(k,v,t,on=false)=>`<button type="button" data-${k}="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
+ const options=(xs,i)=>xs.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x)}</option>`).join('');
+ const info=(title,text)=>`<details><summary>${esc(title)}</summary><p>${esc(text)}</p></details>`;
+ const tabs=['Практика','К встрече','Глоссарий'].map((x,i)=>button('page',['course','meet','terms'][i],x,page===['course','meet','terms'][i])).join('');
+ let html='';
+ if(page==='course')html=`<details><summary>Мой план на 12 недель · 40 часов</summary><p>Цель — самостоятельно разобрать запрос, выбрать партнёра и объяснить решение клиенту. Занятия по недвижимости входят в общий бюджет времени.</p>${S.plan.map(a=>info(...a)).join('')}</details><label>Занятие<select id="week">${options(S.lessons.map((a,i)=>(i+1)+' · '+a[0]),week)}</select></label>
+ <div class="panel"><div class="kicker">Неделя ${week+1} из 12 · 45 минут и 15 минут на разбор</div><h2>${esc(l[0])}</h2><p>${esc(l[1])}</p>
+ <h3>Задание</h3><p>${esc(l[2])}</p><div class="quote"><b>Проверь себя</b><br>${esc(l[3])}</div>
+ ${info('Разбор ответа',l[4])}<div class="refs">${l[5].split(',').map(t=>button('term',t,t)).join('')}</div></div>
+ <div class="actions">${week?button('week',week-1,'Назад'):''}${week<11?button('week',week+1,'Следующее занятие'):''}</div>
+ ${info('Как оценить результат','Сохрани пример, замечание и повторную попытку. Отметь, где понадобилась подсказка, а где справился самостоятельно. Учебные ответы храни отдельно от сделок. В конце защити два разных решения, хотя бы одно на реальном обращении.')}`;
+ if(page==='meet')html=`<label>С кем встреча<select id="partner">${options(S.meet.map(a=>a[0]),partner)}</select></label>
+ <div class="panel"><div class="kicker">Цель встречи</div><h2>${esc(b[1])}</h2>${info('Что проверить заранее',b[2])}
+ <h3>Как начать</h3><p>${esc(b[3])}</p><h3>Три вопроса</h3><ol>${b.slice(4,7).map(x=>'<li>'+esc(x)+'</li>').join('')}</ol>
+ <h3>О чём договориться</h3><p>${esc(b[7])}</p>
+ <details><summary>Если есть возражения</summary>${b.slice(8).map(x=>info(...x.split('|'))).join('')}</details>
+ ${partner===0?'<details><summary>Выбрать аргумент для брокера</summary><select id="angle" aria-label="Ситуация">'+options(S.angles.map(x=>x[0]),0)+'</select><p id="phrase">'+esc(S.angles[0][1])+'</p></details>':''}
+ <small>После встречи запиши в карточке ограничение, кто что делает и к какой дате. Не обещай одобрения, доходности или сроков за партнёра</small></div>`;
+ if(page==='terms')html=`<label>Поиск<input id="search" type="search" placeholder="Например, NOI или аренда" value="${esc(searchTerm)}"></label>
+ <select aria-label="Раздел глоссария" id="category">${['',...new Set(S.terms.map(a=>a[0])),'Дополнения'].map(x=>`<option value="${esc(x)}" ${category===x?'selected':''}>${esc(x||'Все разделы')}</option>`).join('')}</select>
+ ${S.write?`<details id="add" ${draft.some(Boolean)?'open':''}><summary>Добавить термин</summary><form id="termForm">
+ <label>Термин<input name="word" required maxlength="80" value="${esc(draft[0])}"></label>
+ <label>Значение, если известно<textarea name="meaning" maxlength="400">${esc(draft[1])}</textarea></label>
+ <label>Пример или вопрос<input name="example" maxlength="240" value="${esc(draft[2])}"></label>
+ <p class="meta">Без данных клиентов. Запись без определения получит пометку «Уточнить»</p>
+ <button class="primary">Сохранить</button><p role="alert" id="error"></p></form></details>`:''}
+ <div id="results"></div>`;
+ return '<section class="study"><div class="actions">'+tabs+'</div>'+html+'</section>';
+}
+function normTerm(s){return s.toLowerCase().replaceAll('ё','е').replace(/[^a-zа-я0-9]/g,'')}
+function showTerms(){
+ const q=normTerm(searchTerm), rows=[...D.study.extra,...D.study.terms].filter(a=>(!category||a[0]===category)&&a.slice(1).some(x=>normTerm(x).includes(q))).sort((a,b)=>a[1].localeCompare(b[1],'ru'));
+ $('#results').innerHTML='<div class="meta" role="status">'+(rows.length?'Найдено · '+rows.length:'Совпадений нет. Измени запрос или раздел')+'</div>'+rows.map(a=>`<details ${rows.length===1?'open':''}><summary>${esc(a[1])}</summary><p class="meta">${esc(a[0])}</p><p>${esc(a[2])}</p>${a[3]?'<p class="quote">'+esc(a[3])+'</p>':''}</details>`).join('');
+}
+function bindStudy(){
+ const root=$('.study');if(!root)return;
+ function change(p){page=p;root.outerHTML=studyView();bindStudy();$('.study').scrollIntoView({block:'start'});}
+ root.querySelectorAll('[data-page]').forEach(x=>x.onclick=()=>change(x.dataset.page));
+ root.querySelectorAll('[data-week]').forEach(x=>x.onclick=()=>{week=+x.dataset.week;change('course')});
+ root.querySelectorAll('[data-term]').forEach(x=>x.onclick=()=>{category='';searchTerm=x.dataset.term;change('terms')});
+ if($('#week'))$('#week').onchange=e=>{week=+e.target.value;change('course')};
+ if($('#partner'))$('#partner').onchange=e=>{partner=+e.target.value;change('meet')};
+ if($('#angle'))$('#angle').onchange=e=>$('#phrase').textContent=D.study.angles[+e.target.value][1];
+ if($('#search')){
+ showTerms();$('#search').oninput=e=>{searchTerm=e.target.value;showTerms()};
+ $('#category').onchange=e=>{category=e.target.value;showTerms()};
+ const f=$('#termForm');if(!f)return;
+ f.oninput=()=>draft=Array.from(new FormData(f).values());
+ f.onsubmit=async e=>{
+ e.preventDefault();const [word,meaning,example]=Array.from(new FormData(f).values(),v=>v.trim());
+ const fail=t=>f.querySelector('#error').textContent=t;
+ if(!normTerm(word))return fail('Введите название');
+ if([...D.study.extra,...D.study.terms].some(a=>a[1].split(' · ').some(t=>normTerm(t)===normTerm(word))))return fail('Этот термин уже есть в глоссарии');
+ f.querySelector('button').disabled=true;
+ try{const r=await api('/study-term',{word,meaning,example});D.study=courseCache=r.study;draft=['','',''];searchTerm=word;category='Дополнения';if(f.isConnected)change('terms')}
+ catch(e){fail(e.message);f.querySelector('button').disabled=false}
+ };
+ }
+}
+
+let courseCache=null;
+async function loadStudy(){
+ const el=$('#studyLoad');
+ try{
+ const s=courseCache||await api('/study');
+ if(!s)throw Error('Материалы пока недоступны');
+ courseCache=s;D.study=s;
+ if(el.isConnected)render();
+ }catch(e){if(el.isConnected){el.innerHTML=esc(e.message)+' <button class="btn" type="button">Повторить</button>';el.querySelector('button').onclick=loadStudy}}
+}
+
 function iprView() {
+ if(!D.study)return '<div id="studyLoad" class="empty">Загружаю ИПР…</div>';
+ if(D.study)return studyView()+'<details class="doc"><summary>Предыдущий план и отметки</summary>'+oldIPR()+'</details>';
+ return oldIPR()
+}
+function oldIPR() {
   const P = D.ipr;
   if (!P) return `<h2>ИПР · план развития</h2>
     <div class="empty">ИПР ещё не согласован. Когда план утвердят, здесь появятся точка Б, цели, практика 70/20/10 и контрольные точки. Отметки будут сохраняться в заметке «ИПР Адама» в хранилище</div>`;
@@ -417,7 +520,7 @@ function iprView() {
   const bar = (label, v, goal) => { const n = num(goal), p = n ? Math.min(100, Math.round(v / n * 100)) : 0;
     return `<div class="goal"><div class="gl"><span>${esc(label)}</span><b>${v}${n ? " из " + n : ""}</b></div><div class="pb" role="progressbar" aria-valuenow="${v}" aria-valuemax="${n || 0}" aria-label="${esc(label)}"><i style="width:${p}%"></i></div></div>`; };
   return `
-    <h2>ИПР · план развития</h2>
+    <h2>ИПР · план развития</h2><p class="hint">${esc(P.status)}</p>
     <p class="hint">${[P.period_start && P.period_end ? "Период " + fmtDate(P.period_start) + " — " + fmtDate(P.period_end) : "",
       left !== null ? (left >= 0 ? "осталось " + left + " дн." : "период закончился") : "",
       P.hours_total ? "бюджет " + P.hours_total + " ч" : ""].filter(Boolean).join(" · ")}</p>
@@ -855,6 +958,7 @@ function newDealView() {
 
 // --- события ---
 function bindTab() {
+  bindStudy(); if($("#studyLoad")) loadStudy();
   bindStrategy();
   const on = (id, ev, fn) => { const el = $(id); if (el) el[ev] = fn; };
   on("#f-text", "oninput", e => { q.text = e.target.value; const pos = e.target.selectionStart; render(); const el = $("#f-text"); el.focus(); el.setSelectionRange(pos, pos); });
