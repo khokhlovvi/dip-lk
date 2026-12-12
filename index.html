@@ -990,18 +990,34 @@ function bindTab() {
     render();
   });
 }
+let saving=false;
+async function saveRequest(path,body){
+  if(saving)throw new Error('Дождитесь сохранения');
+  saving=true;
+  const app=$("#app");
+  app.inert=true;
+  try{return await api(path,body)}
+  finally{saving=false;app.inert=false}
+}
 function goBack() {
+  if(saving)return;
   if (dirty && !confirm("Есть несохранённые правки. Выйти без сохранения?")) return;
   view = null; dirty = false; render();
 }
 function bindCard() {
   $("#back") && ($("#back").onclick = goBack);
+  if(view.kind==="newbroker" || view.kind==="newdeal"){
+    const inputs=[...document.querySelectorAll('#app .form input,#app .form select')];
+    const initial=inputs.map(el=>el.value);
+    const check=()=>{dirty=inputs.some((el,i)=>el.value!==initial[i])};
+    for(const el of inputs){el.addEventListener('input',check);el.addEventListener('change',check)}
+  }
   if (view.kind === "newbroker") {
     $("#create").onclick = async () => {
       const name = $("#c-name").value.trim(); if (!name) return toast("Укажите название", true);
       const fields = {}; ["city", "segment", "contact"].forEach(k => { const v = $("#c-" + k).value.trim(); if (v) fields[k] = v; });
       $("#create").disabled = true;
-      try { const r = await api("/broker", { name, fields }); D = r.data; view = { kind: "broker", file: r.changed.replace(/^новый брокер /, "") }; toast("Карточка создана"); render(); }
+      try { const r = await saveRequest("/broker", { name, fields }); D = r.data; dirty=false; view = { kind: "broker", file: r.changed.replace(/^новый брокер /, "") }; toast("Карточка создана"); render(); }
       catch (e) { toast(e.message, true); $("#create").disabled = false; }
     };
     return;
@@ -1013,7 +1029,7 @@ function bindCard() {
       const fields = {}; const sum = $("#c-dsum").value.trim(); if (sum) fields.sum = sum;
       const src = $("#c-dsource").value; if (src) fields.source = src;
       $("#create").disabled = true;
-      try { const r = await api("/deal", { client, object, fields }); D = r.data; view = { kind: "deal", file: r.changed.replace(/^новая сделка /, "") }; toast("Сделка создана"); render(); }
+      try { const r = await saveRequest("/deal", { client, object, fields }); D = r.data; dirty=false; view = { kind: "deal", file: r.changed.replace(/^новая сделка /, "") }; toast("Сделка создана"); render(); }
       catch (e) { toast(e.message, true); $("#create").disabled = false; }
     };
     return;
@@ -1040,7 +1056,7 @@ function bindCard() {
     const contact = !!note && $("#c-contact").checked && !("last_contact" in fields);
     save.disabled = true; save.textContent = "Сохраняю…";
     try {
-      const r = await api("/card", { kind: view.kind, file: c.file, fields, sections, note, contact });
+      const r = await saveRequest("/card", { kind: view.kind, file: c.file, fields, sections, note, contact });
       D = r.data; dirty = false; toast(r.changed ? "Сохранено" : "Нечего сохранять"); render();
     } catch (e) { toast(e.message, true); save.disabled = false; save.textContent = "Сохранить"; }
   };
@@ -1059,8 +1075,11 @@ async function start() {
     $("#app").innerHTML = `<div class="empty"><h1>Лизинговые компании</h1><p>${esc(e.message)}</p>${e.status === 401 ? "<p>Получите новую ссылку в боте @DIP_knowledge_base_bot командой /lk</p>" : '<p><button class="btn secondary" onclick="location.reload()">Повторить</button></p>'}</div>`;
   }
 }
-window.officeDirty=()=>dirty;
-addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+window.officeDirty=()=>dirty||saving;
+
+if(self===top)addEventListener('beforeunload',event=>{
+  if(window.officeDirty()){event.preventDefault();event.returnValue=''}
+});
 start();
 </script>
 </body>
