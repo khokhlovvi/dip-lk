@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Лизинговые компании — Деньги и Право</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>if(location.hash.includes('tgWebAppData='))document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>')</script>
 <style>
 :root {
   --bg: #f2f2f7; --card: #ffffff; --text: #1d1d1f; --hint: #6e6e73; --line: rgba(60,60,67,.14);
@@ -215,15 +215,65 @@ details.doc + details.doc { margin-top: 8px; }
 @keyframes pulse { from { transform: scale(.6); opacity: .7; } to { transform: scale(2.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .climb .clouds, .climb .here .ring { animation: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+*{box-sizing:border-box}
+:root{color-scheme:light}
+body{padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:760px){input:not([type=checkbox]),select,textarea{font-size:16px!important;min-width:0}button,a{touch-action:manipulation}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+:root{--ink:#192b40;--blue:#29577f;--muted:#435469;--line:#49689928;--paper:#dce4ee;--frost:rgba(255,255,255,.39);--rim:inset 0 1px 1px #ffffffaa, inset 0 -1px 1px #ffffff80,0 8px 26px #263a5011,0 2px 4px #3354890c}
+body{isolation:isolate;min-height:100vh;background:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+background:
+radial-gradient(ellipse 96% 68% at 2% -10%,#ffffff22 54%,#ffffff65 72%,#ffffff18 72.6%,transparent 84%),
+radial-gradient(ellipse 110% 88% at 104% 101%,#edefff77 36%,#ffffff60 55%,#fff3 55.3%,#6078991c 62%,transparent 73%),
+radial-gradient(ellipse 90% 115% at -15% 104%,#afbad1 9%,#c7d7e4 48%,#deeaf0 66%,transparent 66.5%),
+radial-gradient(ellipse 65% 85% at 104% 0%,#c4c2df 5%,#a6bad6 49%,transparent 76%),
+linear-gradient(133deg,#e9eef3 5%,#bdd3df 35%,#b0c1db 59%,#e6e6ef 90%)}
+
+:root,:root:not([data-theme=light]){--text:#192b40;--hint:#435469;--accent:#29577f;--accent-text:white;--card:#f7f9fbed;--bg:#dce4ee;--field:#e7edf5;--line:#49689928;--radius:18px;--ok:#246645;--warn:#86570e;--bad:#9d3535;--sun:#d9bd8f;--sky1:#cfdaea;--sky2:#ebf1f8;--m1:#aebfd1;--m2:#748eaa;--snow:#f1f6fc;--cloud:#ffffff99}
+body{font-size:16px;line-height:1.45}
+.wrap{max-width:1180px;padding:30px 32px 44px}
+.owner{letter-spacing:.11em;font-size:11px;color:#234679;font-weight:700;text-transform:uppercase}
+h1{font-size:clamp(26px,3vw,38px);letter-spacing:-.043em;font-weight:720;margin:4px 0 5px}
+h2{font-size:23px;letter-spacing:-.032em}
+.stats,.seg,.hero,.group,.form,.kcol,.bar{background:linear-gradient(118deg,#ffffff32,transparent),var(--frost);border-radius:23px;border:1px solid #ffffff87;box-shadow:var(--rim);backdrop-filter:blur(19px);-webkit-backdrop-filter:blur(19px)}
+.stats{padding:8px;gap:7px;margin:18px 0 14px}
+.stat{background:#ffffff63;border:1px solid #ffffff9e;border-radius:15px;padding:13px 15px}
+.stat b{font-size:26px;letter-spacing:-.035em;color:#233d59}
+.seg{padding:4px;background:#e8eff7da;gap:3px;margin:0 0 14px;overflow:auto;scrollbar-width:thin}
+.seg button{border-radius:21px;min-height:43px;white-space:nowrap;flex:1 0 auto;padding:0 12px;color:#284463}
+.seg button[aria-selected=true]{color:var(--blue);background:#fafcff;box-shadow:0 2px 6px #223a5e22}
+.form,.group{background:#f7f9fbe6}.hero{background:#ffffff75}
+.hero-txt{padding:22px 22px 0}
+.climb{max-height:270px}.climb .clouds,.climb .here .ring{animation:none}
+.btn,.btn.small,.back{border-radius:99px;min-height:44px}
+.btn:not(.secondary){background:linear-gradient(#416e98,#325a80);color:white}
+.bar{padding:10px;background:#eaf1f8ed}
+input,select,textarea{border-radius:13px;min-width:0}
+.kcol{border-radius:19px;background:#e0e9f2ba}.dcard{border-radius:14px;box-shadow:0 2px 7px #183e7212;background:#f9fbfd}
+.dnext{min-width:42px;height:34px}.dcard{padding-bottom:43px}
+@media(max-width:760px){.wrap{padding:20px 12px 32px}.kanban{margin:0 -12px;padding:4px 12px}.stats{padding:6px;gap:5px}.stat{padding:8px 11px}.stat b{font-size:21px}.seg{flex-wrap:wrap;border-radius:18px}.seg button{padding:0 6px;font-size:13px;flex:1 0 21%}.seg button:first-child{flex-basis:28%}.hint{font-size:14px}.mission{font-size:18px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.stats,.seg,.form,.group,.hero,.bar{background:#f9fbfd}}
+
 </style>
 </head>
-<body>
+<body data-office-page="lk">
 <div class="wrap" id="app"><div class="empty">Загружаю…</div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
+const officeStore=(()=>{
+ const mem=new Map()
+ return {
+ getItem(k){if(mem.has(k))return mem.get(k);try{return localStorage.getItem(k)}catch{return null}},
+ setItem(k,v){mem.set(k,v);if(self!==top&&String(v).startsWith('ofc_'))return;try{localStorage.setItem(k,v)}catch{}},
+ removeItem(k){const ephemeral=String(mem.get(k)).startsWith('ofc_');mem.set(k,null);if(self!==top&&ephemeral)return;try{localStorage.removeItem(k)}catch{}}
+ }
+})();
+
 "use strict";
 const API = "https://dengiipravo.ru/lk-api";
-const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
+const tg = !location.hash.startsWith("#k=") && window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
 const LK_SECTIONS = ["Что финансирует", "Портрет клиента", "Условия для агента", "Контакты"];
 const BR_SECTIONS = ["Объекты и клиенты", "Что ему нужно от нас", "Условия", "Контакты"];
 const DEAL_SECTIONS = ["Запрос клиента", "Контакты"];
@@ -234,12 +284,12 @@ let dealsMode = "kanban";
 // --- доступ ---
 (function auth() {
   const m = location.hash.match(/k=([A-Za-z0-9_-]+)/);
-  if (m) { localStorage.setItem("dip-lk-key", m[1]); history.replaceState(null, "", location.pathname + location.search); }
+  if (m) { officeStore.setItem("dip-lk-key", m[1]); history.replaceState(null, "", location.pathname + location.search); }
 })();
 function headers() {
   const h = { "Content-Type": "application/json" };
   if (tg) h["X-Telegram-Init-Data"] = tg.initData;
-  else if (localStorage.getItem("dip-lk-key")) h["Authorization"] = "Key " + localStorage.getItem("dip-lk-key");
+  else if (officeStore.getItem("dip-lk-key")) h["Authorization"] = "Key " + officeStore.getItem("dip-lk-key");
   return h;
 }
 async function api(path, body) {
@@ -287,7 +337,7 @@ function render() {
   if (view) { app.innerHTML = view.kind === "newbroker" ? newBrokerView() : view.kind === "newdeal" ? newDealView() : cardView(); bindCard(); return; }
   const lk = D.lk, signed = lk.filter(c => c.fields.agreement === "подписан").length;
   app.innerHTML = `
-    <h1>Лизинговые компании</h1>
+    <div class="owner">Деньги и Право · Адам</div><h1>Лизинговые компании</h1>
     <p class="hint">Направление «Лизинг и коммерческая недвижимость» · ${esc(D.me)}</p>
     <div class="stats">
       <div class="stat"><b>${lk.length}</b><span>в списке</span></div>
@@ -894,17 +944,18 @@ function bindCard() {
 
 // --- запуск ---
 async function start() {
-  if (tg) { tg.ready(); tg.expand(); theme(); tg.onEvent("themeChanged", () => { theme(); }); tg.BackButton.onClick(goBack); }
-  if (!tg && !localStorage.getItem("dip-lk-key")) {
+  if (tg) { tg.ready(); tg.expand(); tg.BackButton.onClick(goBack); }
+  if (!tg && !officeStore.getItem("dip-lk-key")) {
     $("#app").innerHTML = `<div class="empty"><h1>Лизинговые компании</h1><p>Инструмент для участников «Деньги и Право». Откройте его из бота @DIP_knowledge_base_bot командой /lk: там кнопка и личная ссылка</p></div>`;
     return;
   }
   try { D = await api("/data"); render(); }
   catch (e) {
-    if (e.status === 401) localStorage.removeItem("dip-lk-key");
+    if (e.status === 401) officeStore.removeItem("dip-lk-key");
     $("#app").innerHTML = `<div class="empty"><h1>Лизинговые компании</h1><p>${esc(e.message)}</p>${e.status === 401 ? "<p>Получите новую ссылку в боте @DIP_knowledge_base_bot командой /lk</p>" : '<p><button class="btn secondary" onclick="location.reload()">Повторить</button></p>'}</div>`;
   }
 }
+window.officeDirty=()=>dirty;
 addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 start();
 </script>
